@@ -7,6 +7,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
         <Link href="/owner" className="font-bold text-kafil-gold">نظرة عامة</Link>
         <Link href="/owner/admins">المشرفون</Link>
         <Link href="/owner/audit">سجل النشاطات</Link>
+        <Link href="/owner/test-accounts">تجربة الأدوار</Link>
       </nav>
       <div className="p-4">{children}</div>
     </div>
