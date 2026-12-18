@@ -17,7 +17,8 @@ export default function DashboardPage() {
         .from("profiles").select("full_name, role, verification_status")
         .eq("id", user.id).single();
       if (!p) return router.replace("/login");
-
+if (p.role === "owner") return router.replace("/owner");
+if (p.role === "admin") return router.replace("/admin");
       if (p.role !== "customer" && p.verification_status !== "verified")
         return router.replace("/verify");
 
