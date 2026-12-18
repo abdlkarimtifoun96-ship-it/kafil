@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+  line-height: 1.7;
+}
+
+input,
+select,
+button {
+  font-family: inherit;
+}
