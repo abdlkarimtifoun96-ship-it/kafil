@@ -1,0 +1,30 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const LINKS = [
+  { href: "/owner", label: "نظرة عامة" },
+  { href: "/owner/admins", label: "المشرفون" },
+  { href: "/owner/audit", label: "سجل النشاطات" },
+  { href: "/owner/test-accounts", label: "تجربة الأدوار" },
+];
+
+export default function OwnerNav() {
+  const pathname = usePathname();
+  return (
+    <nav className="flex flex-wrap gap-4 bg-kafil-green p-4 text-sm">
+      {LINKS.map((l) => {
+        const active = l.href === "/owner" ? pathname === "/owner" : pathname.startsWith(l.href);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={active ? "font-bold text-kafil-gold" : "text-white"}
+          >
+            {l.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
