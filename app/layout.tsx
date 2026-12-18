@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-
+import ViewBanner from "@/components/ViewBanner";
 export const metadata: Metadata = {
   title: "كفيل KAFIL",
   description: "تطبيق الضمان للتجارة في الجزائر",
@@ -17,7 +17,8 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl">
       <body className="min-h-screen bg-white font-sans text-gray-900 antialiased">
-        {children}
+       <ViewBanner />
+{children}
       </body>
     </html>
   );
