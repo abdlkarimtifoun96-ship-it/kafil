@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/browser";
 import { WILAYAS } from "@/lib/wilayas";
-
+import PasswordInput from "@/components/PasswordInput";
 type Role = "customer" | "seller" | "delegate";
 const ROLES: { id: Role; label: string }[] = [
   { id: "customer", label: "زبون" },
@@ -116,7 +116,7 @@ function RegisterForm() {
           <input className={input} placeholder="الاسم الكامل" onChange={set("full_name")} />
           <input className={input} placeholder="رقم الهاتف" inputMode="tel" onChange={set("phone")} />
           <input className={input} type="email" placeholder="البريد الإلكتروني" onChange={set("email")} />
-          <input className={input} type="password" placeholder="كلمة السر (8 أحرف على الأقل)" onChange={set("password")} />
+          <PasswordInput className={input} placeholder="كلمة السر (8 أحرف على الأقل)" onChange={set("password")} />
 
           <select className={input} onChange={set("wilaya")} defaultValue="">
             <option value="" disabled>اختر الولاية</option>
