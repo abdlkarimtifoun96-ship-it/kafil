@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/browser";
-
+import PasswordInput from "@/components/PasswordInput";
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -25,8 +25,8 @@ export default function LoginPage() {
         <h1 className="text-2xl font-bold text-kafil-green">تسجيل الدخول</h1>
         <input className="w-full rounded-lg border p-3" type="email" placeholder="البريد الإلكتروني"
           value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="w-full rounded-lg border p-3" type="password" placeholder="كلمة السر"
-          value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput className="w-full rounded-lg border p-3" placeholder="كلمة السر"
+  value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
         <button className="w-full rounded-lg bg-kafil-green p-3 font-bold text-white">دخول</button>
         <div className="flex justify-between text-sm">
