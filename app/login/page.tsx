@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/browser";
 import PasswordInput from "@/components/PasswordInput";
+import { clearViewCookies } from "@/app/actions/auth";
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -13,6 +15,7 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    await clearViewCookies();
     const { error } = await supabase().auth.signInWithPassword({ email, password });
     if (error) return setError("البريد أو كلمة السر غير صحيحة، أو لم تفعّل بريدك بعد.");
     router.push("/dashboard");
@@ -26,7 +29,7 @@ export default function LoginPage() {
         <input className="w-full rounded-lg border p-3" type="email" placeholder="البريد الإلكتروني"
           value={email} onChange={(e) => setEmail(e.target.value)} />
         <PasswordInput className="w-full rounded-lg border p-3" placeholder="كلمة السر"
-  value={password} onChange={(e) => setPassword(e.target.value)} />
+          value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
         <button className="w-full rounded-lg bg-kafil-green p-3 font-bold text-white">دخول</button>
         <div className="flex justify-between text-sm">
