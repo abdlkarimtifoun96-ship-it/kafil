@@ -57,12 +57,8 @@ export async function middleware(request: NextRequest) {
       });
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
-    return response;
   }
 
-  if (path === "/login" || path === "/register") {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
   return response;
 }
 
