@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { createAdmin, updateAdmin, deleteAdmin } from "@/app/owner/actions";
-
+import PasswordInput from "@/components/PasswordInput";
 const PERMS = [
   ["can_manage_users", "إدارة المستخدمين"],
   ["can_manage_deals", "إدارة الصفقات"],
@@ -60,7 +60,7 @@ export default function AdminsPage() {
         <h2 className="font-bold">منح حساب مشرف جديد</h2>
         <input name="full_name" required placeholder="الاسم" className="w-full rounded border p-2" />
         <input name="email" type="email" required placeholder="البريد الإلكتروني" className="w-full rounded border p-2" />
-        <input name="password" type="password" required minLength={8} placeholder="كلمة مرور مؤقتة (8 أحرف على الأقل)" className="w-full rounded border p-2" />
+        <PasswordInput name="password" required minLength={8} placeholder="كلمة مرور مؤقتة (8 أحرف على الأقل)" className="w-full rounded border p-2" />
         <label className="text-sm">تاريخ الانتهاء (اختياري)
           <input name="expires_at" type="date" className="mt-1 block w-full rounded border p-2" />
         </label>
