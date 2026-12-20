@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/owner/admins", label: "المشرفون" },
   { href: "/owner/audit", label: "سجل النشاطات" },
   { href: "/owner/test-accounts", label: "تجربة الأدوار" },
+  { href: "/owner/settings", label: "الأسعار" },
 ];
 
 export default function OwnerNav() {
