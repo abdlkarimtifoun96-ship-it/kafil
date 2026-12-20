@@ -21,7 +21,7 @@ if (p.role === "owner") return router.replace("/owner");
 if (p.role === "admin") return router.replace("/admin");
       if (p.role !== "customer" && p.verification_status !== "verified")
         return router.replace("/verify");
-
+if (p.role === "seller") return router.replace("/seller");
       setName(p.full_name);
     })();
   }, [router]);
