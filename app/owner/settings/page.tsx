@@ -35,6 +35,10 @@ export default function OwnerSettingsPage() {
       });
   }, []);
 
+  const zeroFields = values
+    ? FIELDS.filter((f) => Number(values[f.key] ?? 0) === 0)
+    : [];
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!values) return;
@@ -73,6 +77,20 @@ export default function OwnerSettingsPage() {
         </p>
       </div>
 
+      {zeroFields.length > 0 && (
+        <div className="rounded-xl border-2 border-yellow-400 bg-yellow-50 p-4 text-sm text-yellow-900">
+          <p className="mb-2 font-bold">تنبيه: هذه الحقول قيمتها صفر</p>
+          <ul className="list-inside list-disc space-y-1">
+            {zeroFields.map((f) => (
+              <li key={f.key}>{f.label}</li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            إذا كان الصفر مقصوداً فلا تفعل شيئاً. وإن كان نسياناً فعدّله قبل الحفظ.
+          </p>
+        </div>
+      )}
+
       {msg && (
         <p className={`rounded p-3 ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>
           {msg.text}
@@ -80,20 +98,30 @@ export default function OwnerSettingsPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {FIELDS.map((f) => (
-          <label key={f.key} className="block space-y-1">
-            <span className="font-bold text-kafil-green">{f.label}</span>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              value={values[f.key] ?? 0}
-              onChange={(e) => setValues({ ...values, [f.key]: Number(e.target.value) })}
-              placeholder={f.hint}
-              className="w-full rounded-lg border-2 border-kafil-gold p-3 text-lg"
-            />
-          </label>
-        ))}
+        {FIELDS.map((f) => {
+          const isZero = Number(values[f.key] ?? 0) === 0;
+          return (
+            <label key={f.key} className="block space-y-1">
+              <span className="flex items-center gap-2 font-bold text-kafil-green">
+                {f.label}
+                {isZero && (
+                  <span className="rounded bg-yellow-200 px-2 py-0.5 text-xs text-yellow-900">صفر</span>
+                )}
+              </span>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={values[f.key] ?? 0}
+                onChange={(e) => setValues({ ...values, [f.key]: Number(e.target.value) })}
+                placeholder={f.hint}
+                className={`w-full rounded-lg border-2 p-3 text-lg ${
+                  isZero ? "border-yellow-400 bg-yellow-50" : "border-kafil-gold"
+                }`}
+              />
+            </label>
+          );
+        })}
       </div>
 
       <button
