@@ -9,8 +9,9 @@ const config: Config = {
     extend: {
       colors: {
         kafil: {
-          green: "#0F3D2E",
-          gold: "#C9A227",
+          green: "#0B3D2E",
+          gold: "#D4AF37",
+          red: "#DC2626",
         },
       },
       fontFamily: {
