@@ -83,33 +83,46 @@ export default function OrderDetailPage() {
       .single();
     if (s) setAmounts({ buyer: Number(s.buyer_escrow_amount), seller: Number(s.seller_escrow_amount) });
 
-    if (user.id === ord.seller_id && ord.buyer_deposited_at && ord.seller_deposited_at && !ord.courier_id && ord.status === "pending") {
+    if (
+      user.id === ord.seller_id &&
+      ord.buyer_deposited_at &&
+      ord.seller_deposited_at &&
+      !ord.courier_id &&
+      ord.status === "pending"
+    ) {
       const { data: c } = await db.rpc("available_couriers", { p_order: id });
       setCouriers((c ?? []) as Courier[]);
     }
 
     if (user.id === ord.courier_id && (ord.status === "accepted" || ord.status === "delivered")) {
-      try { setImei(await fetchImeiFull(id)); } catch { setImei(null); }
+      try {
+        setImei(await fetchImeiFull(id));
+      } catch {
+        setImei(null);
+      }
     }
   }, [id, router]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const role =
-    !order || !uid ? null
-    : uid === order.buyer_id ? "buyer"
-    : uid === order.seller_id ? "seller"
-    : uid === order.courier_id ? "courier"
-    : null;
+    !order || !uid
+      ? null
+      : uid === order.buyer_id
+      ? "buyer"
+      : uid === order.seller_id
+      ? "seller"
+      : uid === order.courier_id
+      ? "courier"
+      : null;
 
   const myDeposited =
-    role === "buyer" ? !!order?.buyer_deposited_at
-    : role === "seller" ? !!order?.seller_deposited_at
-    : false;
+    role === "buyer" ? !!order?.buyer_deposited_at : role === "seller" ? !!order?.seller_deposited_at : false;
   const hasPending = receipts.some((r) => r.status === "pending" && r.party === role);
   const rejected = receipts.find((r) => r.status === "rejected" && r.party === role);
-  const otherDeposited =
-    role === "buyer" ? !!order?.seller_deposited_at : !!order?.buyer_deposited_at;
+  const otherDeposited = role === "buyer" ? !!order?.seller_deposited_at : !!order?.buyer_deposited_at;
 
   async function run(fn: () => Promise<void>, ok: string) {
     setBusy(true);
@@ -136,6 +149,24 @@ export default function OrderDetailPage() {
     if (error) throw new Error(error.message);
   }
 
+  async function assignCourier(courierId: string) {
+    const { error } = await supabase().rpc("seller_assign_courier", {
+      p_order: order!.id,
+      p_courier: courierId,
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  async function markDelivered() {
+    const { error } = await supabase().rpc("advance_order", { p_order: order!.id, p_to: "delivered" });
+    if (error) throw new Error(error.message);
+  }
+
+  async function confirmCompleted() {
+    const { error } = await supabase().rpc("advance_order", { p_order: order!.id, p_to: "completed" });
+    if (error) throw new Error(error.message);
+  }
+
   if (denied) return <p dir="rtl" className="p-6 text-lg">الطلب غير متاح لك.</p>;
   if (!order || !role) return <p dir="rtl" className="p-6 text-lg">جارٍ التحميل...</p>;
 
@@ -146,7 +177,9 @@ export default function OrderDetailPage() {
     <main dir="rtl" className="mx-auto min-h-screen max-w-md space-y-6 bg-white p-5 pb-10 text-lg">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold text-kafil-green">{order.products?.title ?? "طلب"}</h1>
-        <p className="text-kafil-green">{Number(order.products?.price ?? 0).toLocaleString("ar-DZ")} دج</p>
+        <p className="text-kafil-green">
+          {Number(order.products?.price ?? 0).toLocaleString("ar-DZ")} دج
+        </p>
       </header>
 
       {msg && (
@@ -155,7 +188,6 @@ export default function OrderDetailPage() {
         </p>
       )}
 
-      {/* الإيداع: البائع والزبون */}
       {(role === "buyer" || role === "seller") && (
         <section className="space-y-4 rounded-2xl border-2 border-kafil-gold p-4">
           <h2 className="text-xl font-bold text-kafil-green">مبلغ الضمان</h2>
@@ -168,11 +200,11 @@ export default function OrderDetailPage() {
           ) : (
             <>
               {rejected && (
-                <p className="rounded-2xl bg-red-50 p-3 text-kafil-red">رُفضت الصورة السابقة، ارفع صورة واضحة.</p>
+                <p className="rounded-2xl bg-red-50 p-3 text-kafil-red">
+                  رُفضت الصورة السابقة، ارفع صورة واضحة.
+                </p>
               )}
-              <p className="text-base text-gray-700">
-                أرسل المبلغ عبر بريدي موب، ثم ارفع صورة الوصل هنا.
-              </p>
+              <p className="text-base text-gray-700">أرسل المبلغ عبر بريدي موب، ثم ارفع صورة الوصل هنا.</p>
               <label className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-2xl bg-kafil-gold text-xl font-bold text-kafil-green">
                 رفع صورة الوصل
                 <input
@@ -191,7 +223,6 @@ export default function OrderDetailPage() {
         </section>
       )}
 
-      {/* البائع: قبول الطلب واختيار المندوب */}
       {role === "seller" && order.status === "pending" && myDeposited && (
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-kafil-green">اختيار المندوب الشاهد</h2>
@@ -201,26 +232,21 @@ export default function OrderDetailPage() {
           {otherDeposited && couriers.length === 0 && (
             <p className="rounded-2xl bg-gray-50 p-3 text-gray-700">لا يوجد مندوب موثق في ولاية الزبون.</p>
           )}
-          {otherDeposited && couriers.map((c) => (
-            <button
-              key={c.courier_id}
-              disabled={busy}
-              onClick={() => run(
-                () => supabase().rpc("seller_assign_courier", { p_order: order.id, p_courier: c.courier_id }).then(({ error }) => {
-                  if (error) throw new Error(error.message);
-                }),
-                "تم قبول الطلب وتعيين المندوب."
-              )}
-              className="flex min-h-[56px] w-full items-center justify-between rounded-2xl bg-kafil-green px-4 font-bold text-white disabled:opacity-50"
-            >
-              <span>{c.courier_name}</span>
-              <span>اختيار</span>
-            </button>
-          ))}
+          {otherDeposited &&
+            couriers.map((c) => (
+              <button
+                key={c.courier_id}
+                disabled={busy}
+                onClick={() => run(() => assignCourier(c.courier_id), "تم قبول الطلب وتعيين المندوب.")}
+                className="flex min-h-[56px] w-full items-center justify-between rounded-2xl bg-kafil-green px-4 font-bold text-white disabled:opacity-50"
+              >
+                <span>{c.courier_name}</span>
+                <span>اختيار</span>
+              </button>
+            ))}
         </section>
       )}
 
-      {/* المندوب: المهمة */}
       {role === "courier" && (order.status === "accepted" || order.status === "delivered") && (
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-kafil-green">مهمة التسليم</h2>
@@ -244,12 +270,7 @@ export default function OrderDetailPage() {
           {order.status === "accepted" && (
             <button
               disabled={busy}
-              onClick={() => run(
-                () => supabase().rpc("advance_order", { p_order: order.id, p_to: "delivered" }).then(({ error }) => {
-                  if (error) throw new Error(error.message);
-                }),
-                "تم تسجيل الوصول إلى الزبون."
-              )}
+              onClick={() => run(markDelivered, "تم تسجيل الوصول إلى الزبون.")}
               className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-green text-xl font-bold text-white disabled:opacity-50"
             >
               وصلت عند الزبون
@@ -258,18 +279,12 @@ export default function OrderDetailPage() {
         </section>
       )}
 
-      {/* الزبون: فحص الاستلام */}
       {role === "buyer" && order.status === "delivered" && (
         <ReceiveCheck
           orderId={order.id}
           onDone={(match) => {
             if (match) {
-              run(
-                () => supabase().rpc("advance_order", { p_order: order.id, p_to: "completed" }).then(({ error }) => {
-                  if (error) throw new Error(error.message);
-                }),
-                "تم تأكيد الاستلام. شكراً لاستخدامك كفيل."
-              );
+              run(confirmCompleted, "تم تأكيد الاستلام. شكراً لاستخدامك كفيل.");
             } else {
               setMsg({ ok: false, text: "تم فتح شكوى، سيتولاها المدير خلال ساعات." });
               load();
@@ -279,7 +294,9 @@ export default function OrderDetailPage() {
       )}
 
       {order.status === "disputed" && (
-        <p className="rounded-2xl bg-red-50 p-4 font-bold text-kafil-red">الطلب في شكوى، بانتظار حكم المدير.</p>
+        <p className="rounded-2xl bg-red-50 p-4 font-bold text-kafil-red">
+          الطلب في شكوى، بانتظار حكم المدير.
+        </p>
       )}
       {order.status === "completed" && (
         <p className="rounded-2xl bg-green-50 p-4 font-bold text-green-800">الطلب مكتمل.</p>
