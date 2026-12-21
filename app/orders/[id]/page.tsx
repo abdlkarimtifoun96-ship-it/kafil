@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/browser";
 import ReceiveCheck from "@/components/ReceiveCheck";
+import DepositForm from "@/components/DepositForm";
 import { fetchImeiFull } from "@/app/orders/secure-actions";
 
 type Order = {
@@ -13,6 +14,7 @@ type Order = {
   courier_id: string | null;
   buyer_deposited_at: string | null;
   seller_deposited_at: string | null;
+  courier_entered_at: string | null;
   products: { title: string; price: number; product_type: string } | null;
 };
 type Receipt = { id: string; party: string; status: string; created_at: string };
@@ -33,7 +35,11 @@ const ERRORS: Record<string, string> = {
   INVALID_STATE: "لا يمكن تنفيذ هذا الإجراء في الحالة الحالية.",
   INVALID_TRANSITION: "هذا الإجراء غير مسموح الآن.",
   NOT_ALLOWED: "ليست لديك صلاحية لهذا الإجراء.",
-  BAD_PATH: "خطأ في رفع الملف، حاول مرة أخرى.",
+  COURIER_NOT_ENTERED: "يجب أن يدخل المندوب في العملية أولاً.",
+  COURIER_ENTERED: "لا يمكن الإلغاء بعد دخول المندوب.",
+  ALREADY_SETTLED: "هذه الطلبية تمت تسويتها من قبل.",
+  BAD_MODE: "نوع التسوية غير صحيح.",
+  NOT_FOUND: "الطلب غير موجود.",
 };
 
 function arError(raw: string) {
@@ -45,10 +51,10 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [uid, setUid] = useState<string | null>(null);
+  const [fullName, setFullName] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
-  const [amounts, setAmounts] = useState<{ buyer: number; seller: number } | null>(null);
   const [imei, setImei] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,9 +66,12 @@ export default function OrderDetailPage() {
     if (!user) return router.replace("/login");
     setUid(user.id);
 
+    const { data: me } = await db.from("profiles").select("full_name").eq("id", user.id).single();
+    setFullName(me?.full_name ?? "");
+
     const { data: o, error } = await db
       .from("orders")
-      .select("id,status,buyer_id,seller_id,courier_id,buyer_deposited_at,seller_deposited_at,products(title,price,product_type)")
+      .select("id,status,buyer_id,seller_id,courier_id,buyer_deposited_at,seller_deposited_at,courier_entered_at,products(title,price,product_type)")
       .eq("id", id)
       .single();
     if (error || !o) return setDenied(true);
@@ -75,13 +84,6 @@ export default function OrderDetailPage() {
       .eq("order_id", id)
       .order("created_at", { ascending: false });
     setReceipts((r ?? []) as Receipt[]);
-
-    const { data: s } = await db
-      .from("settings")
-      .select("buyer_escrow_amount, seller_escrow_amount")
-      .eq("id", 1)
-      .single();
-    if (s) setAmounts({ buyer: Number(s.buyer_escrow_amount), seller: Number(s.seller_escrow_amount) });
 
     if (
       user.id === ord.seller_id &&
@@ -121,8 +123,7 @@ export default function OrderDetailPage() {
   const myDeposited =
     role === "buyer" ? !!order?.buyer_deposited_at : role === "seller" ? !!order?.seller_deposited_at : false;
   const hasPending = receipts.some((r) => r.status === "pending" && r.party === role);
-  const rejected = receipts.find((r) => r.status === "rejected" && r.party === role);
-  const otherDeposited = role === "buyer" ? !!order?.seller_deposited_at : !!order?.buyer_deposited_at;
+  const rejected = receipts.some((r) => r.status === "rejected" && r.party === role);
 
   async function run(fn: () => Promise<void>, ok: string) {
     setBusy(true);
@@ -138,22 +139,16 @@ export default function OrderDetailPage() {
     }
   }
 
-  async function uploadReceipt(file: File) {
-    if (!uid || !order) return;
-    const db = supabase();
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${uid}/${order.id}-${Date.now()}.${ext}`;
-    const { error: upErr } = await db.storage.from("receipts").upload(path, file, { contentType: file.type });
-    if (upErr) throw new Error("تعذر رفع صورة الوصل");
-    const { error } = await db.rpc("submit_deposit_receipt", { p_order: order.id, p_path: path });
-    if (error) throw new Error(error.message);
-  }
-
   async function assignCourier(courierId: string) {
     const { error } = await supabase().rpc("seller_assign_courier", {
       p_order: order!.id,
       p_courier: courierId,
     });
+    if (error) throw new Error(error.message);
+  }
+
+  async function enterAsCourier() {
+    const { error } = await supabase().rpc("courier_enter", { p_order: order!.id });
     if (error) throw new Error(error.message);
   }
 
@@ -167,11 +162,27 @@ export default function OrderDetailPage() {
     if (error) throw new Error(error.message);
   }
 
+  async function recordOfficeWitness() {
+    const { error } = await supabase().rpc("record_witness_earning", { p_order: order!.id, p_mode: "office" });
+    if (error) throw new Error(error.message);
+  }
+
+  async function buyerPickupFromOffice() {
+    const { error } = await supabase().rpc("advance_order", { p_order: order!.id, p_to: "completed" });
+    if (error) throw new Error(error.message);
+  }
+
+  async function requestMutualCancel() {
+    const { error } = await supabase().rpc("mutual_cancel", { p_order: order!.id });
+    if (error) throw new Error(error.message);
+  }
+
   if (denied) return <p dir="rtl" className="p-6 text-lg">الطلب غير متاح لك.</p>;
   if (!order || !role) return <p dir="rtl" className="p-6 text-lg">جارٍ التحميل...</p>;
 
   const checklist = CHECKLIST[order.products?.product_type ?? "small"] ?? [];
-  const amount = role === "buyer" ? amounts?.buyer : role === "seller" ? amounts?.seller : undefined;
+  const bigBtn =
+    "flex min-h-[56px] w-full items-center justify-center rounded-2xl text-xl font-bold disabled:opacity-50";
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen max-w-md space-y-6 bg-white p-5 pb-10 text-lg">
@@ -188,37 +199,19 @@ export default function OrderDetailPage() {
         </p>
       )}
 
-      {(role === "buyer" || role === "seller") && (
-        <section className="space-y-4 rounded-2xl border-2 border-kafil-gold p-4">
-          <h2 className="text-xl font-bold text-kafil-green">مبلغ الضمان</h2>
-          <p className="text-2xl font-bold text-kafil-gold">{amount ?? "..."} دج</p>
-
+      {(role === "buyer" || role === "seller") && order.status === "pending" && (
+        <section className="rounded-2xl border-2 border-kafil-gold p-4">
           {myDeposited ? (
             <p className="font-bold text-green-700">تم قبول إيداعك.</p>
           ) : hasPending ? (
-            <p className="rounded-2xl bg-kafil-gold/10 p-3">صورة الوصل قيد مراجعة المدير.</p>
+            <p className="rounded-2xl bg-kafil-gold/10 p-3">الوصل قيد مراجعة المدير.</p>
           ) : (
-            <>
-              {rejected && (
-                <p className="rounded-2xl bg-red-50 p-3 text-kafil-red">
-                  رُفضت الصورة السابقة، ارفع صورة واضحة.
-                </p>
-              )}
-              <p className="text-base text-gray-700">أرسل المبلغ عبر بريدي موب، ثم ارفع صورة الوصل هنا.</p>
-              <label className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-2xl bg-kafil-gold text-xl font-bold text-kafil-green">
-                رفع صورة الوصل
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) run(() => uploadReceipt(f), "تم رفع الوصل، بانتظار المراجعة.");
-                  }}
-                />
-              </label>
-            </>
+            <DepositForm
+              orderId={order.id}
+              fullName={fullName}
+              rejected={rejected}
+              onDone={() => load()}
+            />
           )}
         </section>
       )}
@@ -226,13 +219,13 @@ export default function OrderDetailPage() {
       {role === "seller" && order.status === "pending" && myDeposited && (
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-kafil-green">اختيار المندوب الشاهد</h2>
-          {!otherDeposited && (
+          {!order.buyer_deposited_at && (
             <p className="rounded-2xl bg-gray-50 p-3 text-gray-700">انتظر إيداع الزبون قبل قبول الطلب.</p>
           )}
-          {otherDeposited && couriers.length === 0 && (
+          {order.buyer_deposited_at && couriers.length === 0 && (
             <p className="rounded-2xl bg-gray-50 p-3 text-gray-700">لا يوجد مندوب موثق في ولاية الزبون.</p>
           )}
-          {otherDeposited &&
+          {order.buyer_deposited_at &&
             couriers.map((c) => (
               <button
                 key={c.courier_id}
@@ -247,9 +240,36 @@ export default function OrderDetailPage() {
         </section>
       )}
 
+      {(role === "buyer" || role === "seller") &&
+        order.status === "accepted" &&
+        !order.courier_entered_at && (
+          <section className="space-y-3">
+            <p className="rounded-2xl bg-gray-50 p-3 text-gray-700">
+              المندوب لم يبدأ المهمة بعد. يمكن إلغاء الطلبية بالتراضي قبل دخوله.
+            </p>
+            <button
+              disabled={busy}
+              onClick={() => run(requestMutualCancel, "تم تسجيل طلب الإلغاء، ينتظر موافقة الطرف الآخر.")}
+              className={`${bigBtn} border-2 border-kafil-red text-kafil-red`}
+            >
+              طلب إلغاء بالتراضي
+            </button>
+          </section>
+        )}
+
       {role === "courier" && (order.status === "accepted" || order.status === "delivered") && (
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-kafil-green">مهمة التسليم</h2>
+
+          {!order.courier_entered_at && (
+            <button
+              disabled={busy}
+              onClick={() => run(enterAsCourier, "بدأت المهمة، أنت الآن طرف في العملية.")}
+              className={`${bigBtn} bg-kafil-green text-white`}
+            >
+              بدء المهمة
+            </button>
+          )}
 
           <div className="rounded-2xl bg-kafil-gold/10 p-4">
             <p className="text-sm text-gray-700">رقم IMEI الكامل للمقارنة</p>
@@ -267,39 +287,38 @@ export default function OrderDetailPage() {
             ))}
           </ul>
 
-          {order.status === "accepted" && (
+          {order.status === "accepted" && order.courier_entered_at && (
             <button
               disabled={busy}
               onClick={() => run(markDelivered, "تم تسجيل الوصول إلى الزبون.")}
-              className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-green text-xl font-bold text-white disabled:opacity-50"
+              className={`${bigBtn} bg-kafil-green text-white`}
             >
               وصلت عند الزبون
             </button>
-          <button
-  disabled={busy}
-  onClick={() => run(async () => {
-    const { error } = await supabase().rpc("record_witness_earning", { p_order: order.id, p_mode: "office" });
-    if (error) throw new Error(error.message);
-  }, "تم تسجيل المعاينة داخل المكتب وحصتك.")}
-  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-gold text-xl font-bold text-kafil-green disabled:opacity-50"
->
-  تمت المعاينة داخل المكتب
-</button>
+          )}
+
+          {order.status === "accepted" && order.courier_entered_at && (
+            <button
+              disabled={busy}
+              onClick={() => run(
+                async () => {
+                  const { error } = await supabase().rpc("record_witness_earning", {
+                    p_order: order.id,
+                    p_mode: "office",
+                  });
+                  if (error) throw new Error(error.message);
+                },
+                "تم تسجيل المعاينة داخل المكتب وحصتك."
+              )}
+              className={`${bigBtn} bg-kafil-gold text-kafil-green`}
+            >
+              تمت المعاينة داخل المكتب
+            </button>
           )}
         </section>
       )}
 
       {role === "buyer" && order.status === "delivered" && (
-        <button
-  disabled={busy}
-  onClick={() => run(async () => {
-    const { error } = await supabase().rpc("advance_order", { p_order: order.id, p_to: "completed" });
-    if (error) throw new Error(error.message);
-  }, "تم استلامك من المكتب.")}
-  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-green text-xl font-bold text-white disabled:opacity-50"
->
-  سأستلم بنفسي من المكتب
-</button>
         <ReceiveCheck
           orderId={order.id}
           onDone={(match) => {
@@ -313,6 +332,16 @@ export default function OrderDetailPage() {
         />
       )}
 
+      {role === "buyer" && order.status === "accepted" && order.courier_entered_at && (
+        <button
+          disabled={busy}
+          onClick={() => run(buyerPickupFromOffice, "تم تسجيل استلامك من المكتب.")}
+          className={`${bigBtn} bg-kafil-green text-white`}
+        >
+          سأستلم بنفسي من المكتب
+        </button>
+      )}
+
       {order.status === "disputed" && (
         <p className="rounded-2xl bg-red-50 p-4 font-bold text-kafil-red">
           الطلب في شكوى، بانتظار حكم المدير.
@@ -320,6 +349,9 @@ export default function OrderDetailPage() {
       )}
       {order.status === "completed" && (
         <p className="rounded-2xl bg-green-50 p-4 font-bold text-green-800">الطلب مكتمل.</p>
+      )}
+      {order.status === "cancelled" && (
+        <p className="rounded-2xl bg-gray-100 p-4 font-bold text-gray-700">تم إلغاء الطلبية.</p>
       )}
     </main>
   );
