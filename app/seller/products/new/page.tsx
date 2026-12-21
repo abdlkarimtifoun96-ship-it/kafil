@@ -365,6 +365,9 @@ export default function NewProductPage() {
 
             {f.product_type === "electronics" && (
               <>
+                <div className="rounded-2xl border-2 border-kafil-gold bg-kafil-gold/10 p-4 text-base">
+  رقم IMEI سري، لن يظهر كاملاً للعامة، سيظهر آخر 4 أرقام فقط.
+</div>
                 <label className={label}>
                   رقم IMEI (15 رقماً)
                   <input className={input} inputMode="numeric" maxLength={15} value={f.imei} onChange={set("imei")} />
