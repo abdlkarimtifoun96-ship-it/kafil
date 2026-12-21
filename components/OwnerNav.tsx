@@ -5,9 +5,11 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/owner", label: "نظرة عامة" },
   { href: "/owner/admins", label: "المشرفون" },
+  { href: "/owner/settings", label: "الأسعار" },
+  { href: "/owner/deposits", label: "الإيداعات" },
+  { href: "/owner/disputes", label: "الشكاوى" },
   { href: "/owner/audit", label: "سجل النشاطات" },
   { href: "/owner/test-accounts", label: "تجربة الأدوار" },
-  { href: "/owner/settings", label: "الأسعار" },
 ];
 
 export default function OwnerNav() {
