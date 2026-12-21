@@ -275,11 +275,31 @@ export default function OrderDetailPage() {
             >
               وصلت عند الزبون
             </button>
+          <button
+  disabled={busy}
+  onClick={() => run(async () => {
+    const { error } = await supabase().rpc("record_witness_earning", { p_order: order.id, p_mode: "office" });
+    if (error) throw new Error(error.message);
+  }, "تم تسجيل المعاينة داخل المكتب وحصتك.")}
+  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-gold text-xl font-bold text-kafil-green disabled:opacity-50"
+>
+  تمت المعاينة داخل المكتب
+</button>
           )}
         </section>
       )}
 
       {role === "buyer" && order.status === "delivered" && (
+        <button
+  disabled={busy}
+  onClick={() => run(async () => {
+    const { error } = await supabase().rpc("advance_order", { p_order: order.id, p_to: "completed" });
+    if (error) throw new Error(error.message);
+  }, "تم استلامك من المكتب.")}
+  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-kafil-green text-xl font-bold text-white disabled:opacity-50"
+>
+  سأستلم بنفسي من المكتب
+</button>
         <ReceiveCheck
           orderId={order.id}
           onDone={(match) => {
