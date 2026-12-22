@@ -247,13 +247,8 @@ export default function NewProductPage() {
       }
 
       const qr = await QRCode.toDataURL(qrPayload, { width: 320, margin: 1 });
-      const { data: s } = await db
-        .from("settings")
-        .select("trust_points_reward")
-        .eq("id", 1)
-        .single();
-
-      setResult({ qr, reward: Number(s?.trust_points_reward ?? 0) });
+      const { data: pr } = await db.rpc("my_pricing");
+setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
     } catch (e: any) {
       setError("تعذر نشر المنتج: " + (e?.message ?? "حاول مرة أخرى"));
     } finally {
