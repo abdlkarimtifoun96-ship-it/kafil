@@ -6,9 +6,18 @@ type Item = {
   id: string;
   order_id: string;
   party: string;
-  file_path: string;
+  file_path: string | null;
   created_at: string;
-  url?: string;
+  method: string | null;
+  transaction_ref: string | null;
+  expected_amount: number | null;
+  profiles: { full_name: string } | null;
+  url?: string | null;
+};
+
+const METHOD_AR: Record<string, string> = {
+  email: "إيميل كفيل",
+  whatsapp: "واتساب كفيل",
 };
 
 export default function OwnerDepositsPage() {
@@ -20,18 +29,22 @@ export default function OwnerDepositsPage() {
     const db = supabase();
     const { data, error } = await db
       .from("deposit_receipts")
-      .select("id,order_id,party,file_path,created_at")
+      .select("id,order_id,party,file_path,created_at,method,transaction_ref,expected_amount,profiles!deposit_receipts_user_id_fkey(full_name)")
       .eq("status", "pending")
       .order("created_at");
     if (error) return setMsg("تعذر التحميل: " + error.message);
 
     const withUrls = await Promise.all(
-      (data ?? []).map(async (r) => {
-        const { data: s } = await db.storage.from("receipts").createSignedUrl(r.file_path, 600);
-        return { ...r, url: s?.signedUrl };
+      (data ?? []).map(async (r: any) => {
+        let url: string | null = null;
+        if (r.file_path) {
+          const { data: s } = await db.storage.from("receipts").createSignedUrl(r.file_path, 600);
+          url = s?.signedUrl ?? null;
+        }
+        return { ...r, url } as Item;
       })
     );
-    setItems(withUrls as Item[]);
+    setItems(withUrls);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -47,8 +60,11 @@ export default function OwnerDepositsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div dir="rtl" className="space-y-6">
       <h1 className="text-2xl font-bold text-kafil-green">تأكيد الإيداعات</h1>
+      <p className="text-sm text-gray-600">
+        طابق رقم العملية مع الوصل الذي وصلك على الإيميل أو الواتساب، ثم قرر.
+      </p>
       {msg && <p className="rounded bg-kafil-gold/20 p-3">{msg}</p>}
       {items.length === 0 && <p className="text-gray-500">لا توجد إيداعات بانتظار المراجعة.</p>}
 
@@ -58,14 +74,24 @@ export default function OwnerDepositsPage() {
             <span className="font-bold">{r.party === "buyer" ? "إيداع الزبون" : "إيداع البائع"}</span>
             <span className="text-gray-500">{new Date(r.created_at).toLocaleString("ar-DZ")}</span>
           </div>
-          <p className="break-all font-mono text-xs text-gray-500">الطلبية: {r.order_id}</p>
 
-          {r.url ? (
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dt className="text-gray-500">طريقة الإرسال</dt>
+            <dd className="font-bold">{METHOD_AR[r.method ?? ""] ?? "غير محددة"}</dd>
+            <dt className="text-gray-500">رقم العملية</dt>
+            <dd dir="ltr" className="font-mono font-bold">{r.transaction_ref ?? "—"}</dd>
+            <dt className="text-gray-500">الاسم في كفيل</dt>
+            <dd className="font-bold">{r.profiles?.full_name ?? "—"}</dd>
+            <dt className="text-gray-500">المبلغ المتوقع</dt>
+            <dd className="font-bold">{r.expected_amount ?? "—"} دج</dd>
+            <dt className="text-gray-500">رقم الطلبية</dt>
+            <dd dir="ltr" className="font-mono text-xs">{r.order_id.slice(0, 8).toUpperCase()}</dd>
+          </dl>
+
+          {r.url && (
             <a href={r.url} target="_blank" rel="noreferrer">
               <img src={r.url} alt="صورة الوصل" className="max-h-96 w-full rounded-lg border object-contain" />
             </a>
-          ) : (
-            <p className="text-red-600">تعذر عرض الصورة</p>
           )}
 
           <div className="grid grid-cols-2 gap-3">
