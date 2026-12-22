@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import WhatsAppCTA from "@/components/WhatsAppCTA";
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-white">
@@ -36,7 +36,7 @@ export default function HomePage() {
             أنا مندوب شاهد
           </Link>
         </div>
-
+<WhatsAppCTA />
         <p className="pt-2 text-sm text-gray-500">
           لديك حساب؟{" "}
           <Link href="/login" className="font-bold text-kafil-gold">
