@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
+import OwnerBell from "@/components/OwnerBell";
 const LINKS = [
   { href: "/owner", label: "نظرة عامة" },
   { href: "/owner/admins", label: "المشرفون" },
@@ -15,8 +15,9 @@ const LINKS = [
 export default function OwnerNav() {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-wrap gap-4 bg-kafil-green p-4 text-sm">
-      {LINKS.map((l) => {
+    <nav className="flex flex-wrap items-center gap-4 bg-kafil-green p-4 text-sm">
+  <OwnerBell />
+  {LINKS.map((l) => {
         const active = l.href === "/owner" ? pathname === "/owner" : pathname.startsWith(l.href);
         return (
           <Link
