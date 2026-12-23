@@ -71,6 +71,10 @@ export default function SettingsPage() {
 
   return (
     <main dir="rtl" className="min-h-screen bg-white p-6">
+      <div className="mx-auto mb-4 flex max-w-md items-center justify-between">
+  <button onClick={() => router.back()} className="font-bold text-kafil-green">رجوع</button>
+  <span />
+</div>
       <div className="mx-auto max-w-md space-y-8">
         <h1 className="text-2xl font-bold text-kafil-green">الإعدادات</h1>
         <p className="text-sm text-gray-600">بريدك الحالي: {email}</p>
