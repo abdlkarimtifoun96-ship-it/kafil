@@ -57,8 +57,6 @@ const EMPTY: Form = {
   highest_bid: "0",
 };
 
-// كاميرا الهاتف لا تُجبر على الالتقاط المباشر في كل المتصفحات،
-// لذلك نرفض الصورة إن كان عمرها أكثر من 15 دقيقة، وهذا رادع وليس ضماناً كاملاً.
 const RECENT_MS = 15 * 60 * 1000;
 
 function fileExt(file: File, fallback: string) {
@@ -141,7 +139,7 @@ export default function NewProductPage() {
         if (!f.battery_swollen) return "حدد هل البطارية منفوخة.";
         if (!deviceVideo) return "صوّر فيديو الجهاز وهو يشتغل ويشحن.";
         const s = await videoSeconds(deviceVideo);
-        if (s < 30) return setError("فيديو الجهاز يجب ألا يقل عن 30 ثانية.");
+        if (s < 30) return "فيديو الجهاز يجب ألا يقل عن 30 ثانية.";
         return null;
       }
       case "wholesale":
@@ -248,7 +246,7 @@ export default function NewProductPage() {
 
       const qr = await QRCode.toDataURL(qrPayload, { width: 320, margin: 1 });
       const { data: pr } = await db.rpc("my_pricing");
-setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
+      setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
     } catch (e: any) {
       setError("تعذر نشر المنتج: " + (e?.message ?? "حاول مرة أخرى"));
     } finally {
@@ -272,11 +270,11 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
           <img src={result.qr} alt="QR Code" className="mx-auto h-64 w-64" />
         </div>
         <button
-  onClick={() => window.print()}
-  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl border-2 border-kafil-green font-bold text-kafil-green"
->
-  طباعة الرمز
-</button>
+          onClick={() => window.print()}
+          className="flex min-h-[56px] w-full items-center justify-center rounded-2xl border-2 border-kafil-green font-bold text-kafil-green"
+        >
+          طباعة الرمز
+        </button>
         <Link href="/seller" className="block min-h-[56px] rounded-2xl bg-kafil-green p-4 font-bold text-white">
           العودة إلى متجري
         </Link>
@@ -303,15 +301,9 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
           <section className="space-y-5">
             <h2 className="text-xl font-bold text-kafil-green">الخطوة 1: صورة المنتج</h2>
 
-            <label className="flex min-h-[64px] cursor-pointer items-center justify-center rounded-2xl bg-kafil-gold text-xl font-bold text-kafil-green">
+            <label className={`${bigBtn} cursor-pointer bg-kafil-gold text-kafil-green`}>
               {photo ? "إعادة تصوير المنتج" : "تصوير المنتج الحقيقي من الكاميرا"}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={pickPhoto}
-              />
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={pickPhoto} />
             </label>
             {photo && <p className="font-bold text-green-700">تم التقاط الصورة</p>}
 
@@ -358,7 +350,9 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
 
         {step === 2 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-bold text-kafil-green">الخطوة 2: تفاصيل {TYPES.find((t) => t.v === f.product_type)?.l}</h2>
+            <h2 className="text-xl font-bold text-kafil-green">
+              الخطوة 2: تفاصيل {TYPES.find((t) => t.v === f.product_type)?.l}
+            </h2>
 
             {f.product_type === "small" && (
               <p className="rounded-2xl bg-gray-50 p-4 text-gray-700">لا توجد تفاصيل إضافية لهذا النوع. اضغط التالي.</p>
@@ -367,8 +361,8 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
             {f.product_type === "electronics" && (
               <>
                 <div className="rounded-2xl border-2 border-kafil-gold bg-kafil-gold/10 p-4 text-base">
-  رقم IMEI سري، لن يظهر كاملاً للعامة، سيظهر آخر 4 أرقام فقط.
-</div>
+                  رقم IMEI سري، لن يظهر كاملاً للعامة، سيظهر آخر 4 أرقام فقط.
+                </div>
                 <label className={label}>
                   رقم IMEI (15 رقماً)
                   <input className={input} inputMode="numeric" maxLength={15} value={f.imei} onChange={set("imei")} />
@@ -382,7 +376,7 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
                   <YesNo value={f.battery_swollen} onChange={(v) => setF((p) => ({ ...p, battery_swollen: v }))} />
                 </div>
                 <label className={`${bigBtn} cursor-pointer bg-kafil-gold text-kafil-green`}>
-                  {deviceVideo ? "إعادة تصوير فيديو الجهاز" : "تصوير فيديو 30 ثانية: الجهاز يشتغل ويشحن"}
+                  {deviceVideo ? "إعادة تصوير فيديو الجهاز" : "تصوير فيديو الجهاز: يشتغل ويشحن (30 ثانية على الأقل)"}
                   <input
                     type="file"
                     accept="video/*"
@@ -432,11 +426,6 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
             {f.product_type === "auction" && (
               <>
                 <label className={label}>
-                  السعر الابتدائي (دج)
-                  <input className={input} type="number" disabled value={f.price} />
-                  <span className="text-sm font-normal text-gray-500">يُؤخذ من الخطوة الأولى</span>
-                </label>
-                <label className={label}>
                   مدة المزاد
                   <select className={input} value={f.auction_hours} onChange={set("auction_hours")}>
                     <option value="24">24 ساعة</option>
@@ -466,11 +455,11 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
           <section className="space-y-5">
             <h2 className="text-xl font-bold text-kafil-green">الخطوة 3: فيديو التغليف</h2>
             <p className="text-gray-700">
-              صوّر فيديو 10 ثوانٍ تغلق فيه الكرتون، ثم يُلصق عليه رمز QR بعد النشر.
+              صوّر فيديو 10 ثوانٍ على الأقل تغلق فيه الكرتون، ثم يُلصق عليه رمز QR بعد النشر.
             </p>
 
             <label className={`${bigBtn} cursor-pointer bg-kafil-gold text-kafil-green`}>
-              {packVideo ? "إعادة تصوير فيديو التغليف" : "تصوير فيديو التغليف 10 ثوانٍ"}
+              {packVideo ? "إعادة تصوير فيديو التغليف" : "تصوير فيديو التغليف (10 ثوانٍ على الأقل)"}
               <input
                 type="file"
                 accept="video/*"
