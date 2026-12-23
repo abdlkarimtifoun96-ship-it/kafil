@@ -141,7 +141,7 @@ export default function NewProductPage() {
         if (!f.battery_swollen) return "حدد هل البطارية منفوخة.";
         if (!deviceVideo) return "صوّر فيديو الجهاز وهو يشتغل ويشحن.";
         const s = await videoSeconds(deviceVideo);
-        if (s < 25 || s > 35) return "فيديو الجهاز يجب أن يكون حوالي 30 ثانية.";
+        if (s < 30) return setError("فيديو الجهاز يجب ألا يقل عن 30 ثانية.");
         return null;
       }
       case "wholesale":
@@ -182,7 +182,7 @@ export default function NewProductPage() {
     setError(null);
 
     const secs = await videoSeconds(packVideo);
-    if (secs < 8 || secs > 12) return setError("فيديو التغليف يجب أن يكون حوالي 10 ثوانٍ.");
+    if (secs < 10) return setError("فيديو التغليف يجب ألا يقل عن 10 ثوانٍ.");
 
     setBusy(true);
     try {
@@ -271,6 +271,12 @@ setResult({ qr, reward: Number((pr as any)?.trust_points_reward ?? 0) });
           <p className="font-bold text-kafil-green">اطبع هذا الرمز والصقه على الكرتون</p>
           <img src={result.qr} alt="QR Code" className="mx-auto h-64 w-64" />
         </div>
+        <button
+  onClick={() => window.print()}
+  className="flex min-h-[56px] w-full items-center justify-center rounded-2xl border-2 border-kafil-green font-bold text-kafil-green"
+>
+  طباعة الرمز
+</button>
         <Link href="/seller" className="block min-h-[56px] rounded-2xl bg-kafil-green p-4 font-bold text-white">
           العودة إلى متجري
         </Link>
