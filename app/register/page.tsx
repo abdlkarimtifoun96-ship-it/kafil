@@ -1,10 +1,11 @@
 "use client";
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/browser";
 import { WILAYAS } from "@/lib/wilayas";
 import PasswordInput from "@/components/PasswordInput";
+
 type Role = "customer" | "seller" | "delegate";
 const ROLES: { id: Role; label: string }[] = [
   { id: "customer", label: "زبون" },
@@ -22,6 +23,7 @@ export default function RegisterPage() {
 
 function RegisterForm() {
   const params = useSearchParams();
+  const router = useRouter();
   const role = (ROLES.find((r) => r.id === params.get("role"))?.id ?? "customer") as Role;
 
   const [f, setF] = useState<Record<string, string>>({});
@@ -32,40 +34,40 @@ function RegisterForm() {
 
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.value });
-  const check = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setF({ ...f, [k]: e.target.checked ? "true" : "false" });
+
+  async function googleSignup() {
+    if (!terms) return setError("وافق على شروط الاستخدام أولاً.");
+    localStorage.setItem("kafil_pending_role", role);
+    await supabase().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${location.origin}/auth/callback?next=/dashboard` },
+    });
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
     if (!f.full_name || !f.email || !f.address || !f.commune || !f.wilaya)
-      return setError("يرجى ملء جميع الحقول.");
-    if (!/^0[567]\d{8}$/.test(f.phone ?? ""))
-      return setError("رقم الهاتف غير صحيح، مثال: 0555123456.");
-    if ((f.password ?? "").length < 8)
-      return setError("كلمة السر يجب أن تكون 8 أحرف على الأقل.");
-    if (role === "seller" && !/^\d{10,12}$/.test(f.ccp_number ?? ""))
-      return setError("رقم CCP غير صحيح.");
+      return setError("يرجى ملء الحقول الأساسية.");
+    if (!/^\S+@\S+\.\S+$/.test(f.email)) return setError("البريد الإلكتروني غير صالح.");
+    if ((f.password ?? "").length < 8) return setError("كلمة السر 8 أحرف على الأقل.");
+    if (!/^0[567]\d{8}$/.test(f.phone ?? "")) return setError("رقم الهاتف غير صحيح.");
+    if (!terms) return setError("وافق على شروط الاستخدام للمتابعة.");
+
     if (role === "seller" && !f.store_name) return setError("أدخل اسم المتجر.");
-    if (role === "delegate") {
-      if (!["bike", "car"].includes(f.vehicle_type ?? "")) return setError("اختر نوع المركبة.");
-      if (!f.plate_number) return setError("أدخل رقم اللوحة.");
-      if (f.has_power_bank !== "true" || f.has_charging_cable !== "true")
-        return setError("يجب أن تملك Power Bank وكابل شحن.");
-    }
-    if (!terms) return setError("يجب الموافقة على الشروط للمتابعة.");
+    if (role === "seller" && f.ccp_number && !/^\d{10,12}$/.test(f.ccp_number))
+      return setError("رقم CCP غير صحيح.");
 
     setLoading(true);
     const db = supabase();
-
     const { data: taken } = await db.rpc("phone_taken", { p: f.phone });
     if (taken) {
       setLoading(false);
-      return setError("هذا الرقم مسجل بحساب آخر. كل رقم هاتف لحساب واحد فقط.");
+      return setError("هذا الرقم مسجل بحساب آخر.");
     }
 
-    const { email, password, ...meta } = f;
+    const { email, password, ccp_number, ...meta } = f;
     const { error } = await db.auth.signUp({
       email,
       password,
@@ -74,24 +76,25 @@ function RegisterForm() {
         data: { ...meta, role, terms: "true" },
       },
     });
-
     setLoading(false);
     if (error) return setError("تعذر إنشاء الحساب، حاول مرة أخرى.");
+
+    if (ccp_number) localStorage.setItem("kafil_pending_ccp", ccp_number);
     setDone(true);
   }
 
   if (done)
     return (
-      <main dir="rtl" className="min-h-screen grid place-items-center bg-white p-6 text-center">
+      <main dir="rtl" className="grid min-h-screen place-items-center bg-white p-6 text-center">
         <div className="max-w-sm space-y-4">
           <h1 className="text-2xl font-bold text-kafil-green">تحقق من بريدك</h1>
-          <p>أرسلنا رابط التفعيل إلى بريدك الإلكتروني. بعد التفعيل سجّل الدخول.</p>
-          <Link href="/login" className="text-kafil-gold underline">الذهاب لتسجيل الدخول</Link>
+          <p>أرسلنا رابط التفعيل إلى بريدك. بعد التفعيل يمكنك الدخول.</p>
+          <Link href="/login" className="font-bold text-kafil-gold underline">الذهاب لتسجيل الدخول</Link>
         </div>
       </main>
     );
 
-  const input = "w-full rounded-lg border border-gray-300 p-3 focus:border-kafil-green outline-none";
+  const input = "w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-kafil-green";
 
   return (
     <main dir="rtl" className="min-h-screen bg-white p-6">
@@ -103,14 +106,22 @@ function RegisterForm() {
             <Link
               key={r.id}
               href={`/register?role=${r.id}`}
-              className={`rounded-lg p-2 text-center text-sm ${
-                role === r.id ? "bg-kafil-green text-white" : "bg-gray-100"
-              }`}
+              className={`rounded-lg p-2 text-center text-sm ${role === r.id ? "bg-kafil-green text-white" : "bg-gray-100"}`}
             >
               {r.label}
             </Link>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={googleSignup}
+          className="flex min-h-[52px] w-full items-center justify-center rounded-lg border-2 border-gray-300 font-bold text-gray-800"
+        >
+          المتابعة بحساب Google
+        </button>
+
+        <div className="text-center text-sm text-gray-500">أو بالبريد الإلكتروني</div>
 
         <form onSubmit={submit} className="space-y-3">
           <input className={input} placeholder="الاسم الكامل" onChange={set("full_name")} />
@@ -126,33 +137,35 @@ function RegisterForm() {
           <input className={input} placeholder="العنوان" onChange={set("address")} />
 
           {role === "seller" && (
-            <>
-              <input className={input} placeholder="اسم المتجر" onChange={set("store_name")} />
-              <input className={input} placeholder="رقم CCP" inputMode="numeric" onChange={set("ccp_number")} />
-              <p className="text-sm text-gray-500">ستُرفع صورة المتجر والوثائق بعد أول تسجيل دخول.</p>
-            </>
+            <input className={input} placeholder="اسم المتجر" onChange={set("store_name")} />
           )}
 
           {role === "delegate" && (
-            <>
-              <select className={input} onChange={set("vehicle_type")} defaultValue="">
-                <option value="" disabled>نوع المركبة</option>
-                <option value="bike">دراجة</option>
-                <option value="car">سيارة</option>
-              </select>
-              <input className={input} placeholder="رقم اللوحة" onChange={set("plate_number")} />
-              <label className="flex gap-2"><input type="checkbox" onChange={check("has_power_bank")} /> أملك Power Bank</label>
-              <label className="flex gap-2"><input type="checkbox" onChange={check("has_charging_cable")} /> أملك كابل شحن</label>
-              <p className="text-sm text-gray-500">يجب أن تملك ميزاناً معلقاً حتى 50 كغ، وستصوره عند التوثيق.</p>
-            </>
+            <select className={input} onChange={set("vehicle_type")} defaultValue="">
+              <option value="" disabled>نوع المركبة</option>
+              <option value="bike">دراجة</option>
+              <option value="car">سيارة</option>
+            </select>
           )}
 
-          <label className="flex gap-2 text-sm">
-            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-            أوافق على شروط استخدام كفيل
+          <input
+            className={input}
+            placeholder="رقم CCP (يمكنك إضافته لاحقاً من بياناتي المالية)"
+            inputMode="numeric"
+            onChange={set("ccp_number")}
+          />
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-1" />
+            <span>
+              أوافق على{" "}
+              <Link href="/terms" target="_blank" className="font-bold text-kafil-gold underline">
+                شروط استخدام كفيل
+              </Link>
+            </span>
           </label>
 
-          {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
+          {error && <p className="rounded bg-red-50 p-3 text-kafil-red">{error}</p>}
 
           <button
             disabled={loading}
